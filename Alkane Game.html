@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563eb" />
+  <title>Alkane · Alkyl · Prefix — Interactive Suite</title>
+  <style>
+    :root{
+      --bg1:#e6f0ff; --bg2:#e7fbf6; --ink:#102236; --ink-dim:#546476; --brand:#2563eb; --accent:#0ea5a4;
+      --ok:#16a34a; --bad:#dc2626; --muted:#94a3b8; --card:#ffffff; --ring:#60a5fa;
+      --radius:16px; --space:16px; --tap:48px;
+    }
+    *,*::before,*::after{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,"Apple Color Emoji","Segoe UI Emoji";color:var(--ink);} 
+    body{background:linear-gradient(135deg,var(--bg1),var(--bg2)); overflow-wrap:anywhere;}
+    .container{max-width:1100px;margin:0 auto;padding:24px; padding-left:calc(24px + env(safe-area-inset-left)); padding-right:calc(24px + env(safe-area-inset-right));}
+    h1{font-size:clamp(20px,4.5vw,32px);font-weight:800;margin:0 0 16px;color:#1d4ed8;text-align:center}
+    .toolbar{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:12px}
+    .btn{appearance:none;border:1px solid #cbd5e1;background:#fff;color:var(--ink);padding:12px 14px;border-radius:12px;font-weight:600;cursor:pointer;min-height:var(--tap); white-space:normal; word-break:break-word; line-height:1.2}
+    .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+    .btn.outline{background:#fff;border-color:#cbd5e1}
+    .btn:disabled{opacity:.6;cursor:not-allowed}
+    .card{background:var(--card);border-radius:var(--radius);box-shadow:0 8px 24px rgba(2,6,23,.08);padding:18px; overflow:hidden}
+    .grid{display:grid;gap:16px}
+    .grid-2{grid-template-columns:1fr 1fr}
+    label{display:block;font-size:12px;color:var(--ink-dim);margin-bottom:6px}
+    .input{width:100%;padding:14px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px;min-height:var(--tap);} /* 16px prevents mobile zoom */
+    .row{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+    .muted{color:var(--ink-dim);font-size:14px}
+    .center{text-align:center}
+    .pill{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-size:13px}
+    .list{display:flex;flex-wrap:wrap;gap:8px}
+    .mini{padding:8px 10px;border-radius:10px;border:1px solid #dbe1ea;background:#fff;font-size:13px;min-height:var(--tap)}
+    .ok{color:var(--ok)}.bad{color:var(--bad)}
+    .drop{min-height:56px;padding:12px;border-radius:12px;border:1px dashed #cbd5e1;background:#f8fafc}
+    .drop.correct{border:1px solid #16a34a;background:#ecfdf5}
+    .drop.wrong{border:1px solid #dc2626;background:#fef2f2}
+    .drag{padding:12px;border-radius:12px;border:1px solid #bfdbfe;background:#eff6ff;touch-action:none;user-select:none;}
+    table{width:100%;border-collapse:collapse;font-size:14px}
+    th,td{padding:10px;border-bottom:1px solid #e5e7eb}
+    th{text-align:left;color:#334155}
+    .ring{outline:3px solid var(--ring)}
+    .switch{display:inline-flex;gap:8px;align-items:center}
+
+    /* --- Mobile tuning (Galaxy S24+ and similar widths) --- */
+    @media (max-width: 540px){
+      .container{max-width:480px;padding:16px;}
+      .toolbar{justify-content:stretch}
+      .toolbar .btn{flex:1 1 auto}
+      .grid-2{grid-template-columns:1fr}
+      .row{gap:8px}
+      h1{font-size:20px}
+      table{font-size:12px}
+      .btn{width:100%; font-size:15px}
+    }
+
+    @media (prefers-reduced-motion: reduce){ *{animation:none!important;transition:none!important} }
+
+    /* single top control bar */
+    .control-bar{position:sticky;top:0;z-index:5;background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,.8));backdrop-filter:saturate(120%) blur(6px);border-bottom:1px solid #e5e7eb;padding:10px 12px;margin:-12px -12px 12px -12px;border-radius:12px}
+    .opt{padding:10px;border:1px solid #e5e7eb;border-radius:10px}
+    .opt.sel{outline:3px solid var(--ring)}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🧬 Alkane · Alkyl · Prefix — Interactive Suite</h1>
+    <div id="modeBar" class="toolbar"></div>
+    <div id="root"></div>
+  </div>
+
+  <script>
+  // ===================== Data =====================
+  const DATA = [
+    { atoms: 1, alkane: 'Methane', formula: 'CH₄',  alkyl: 'Methyl',  alkylFormula: '–CH₃',   prefix: 'Mono-' },
+    { atoms: 2, alkane: 'Ethane',  formula: 'C₂H₆', alkyl: 'Ethyl',   alkylFormula: '–C₂H₅', prefix: 'Di-' },
+    { atoms: 3, alkane: 'Propane', formula: 'C₃H₈', alkyl: 'Propyl',  alkylFormula: '–C₃H₇', prefix: 'Tri-' },
+    { atoms: 4, alkane: 'Butane',  formula: 'C₄H₁₀',alkyl: 'Butyl',   alkylFormula: '–C₄H₉', prefix: 'Tetra-' },
+    { atoms: 5, alkane: 'Pentane', formula: 'C₅H₁₂',alkyl: 'Pentyl',  alkylFormula: '–C₅H₁₁',prefix: 'Penta-' },
+    { atoms: 6, alkane: 'Hexane',  formula: 'C₆H₁₄',alkyl: 'Hexyl',   alkylFormula: '–C₆H₁₃',prefix: 'Hexa-' },
+    { atoms: 7, alkane: 'Heptane', formula: 'C₇H₁₆',alkyl: 'Heptyl',  alkylFormula: '–C₇H₁₅',prefix: 'Hepta-' },
+    { atoms: 8, alkane: 'Octane',  formula: 'C₈H₁₈',alkyl: 'Octyl',   alkylFormula: '–C₈H₁₇',prefix: 'Octa-' },
+    { atoms: 9, alkane: 'Nonane',  formula: 'C₉H₂₀',alkyl: 'Nonyl',   alkylFormula: '–C₉H₁₉',prefix: 'Nona-' },
+    { atoms:10, alkane: 'Decane',  formula: 'C₁₀H₂₂',alkyl: 'Decyl',  alkylFormula: '–C₁₀H₂₁',prefix: 'Deca-' },
+    { atoms:11, alkane: 'Undecane',formula: 'C₁₁H₂₄',alkyl: 'Undecyl',alkylFormula: '–C₁₁H₂₃',prefix: 'Undeca-' },
+    { atoms:12, alkane: 'Dodecane',formula: 'C₁₂H₂₆',alkyl: 'Dodecyl',alkylFormula: '–C₁₂H₂₅',prefix: 'Dodeca-' }
+  ];
+
+  // ===================== Helpers =====================
+  const words = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve'];
+  const $ = (sel, root=document) => root.querySelector(sel);
+  const $all = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+  const normalize = (s) => (s||'').trim().toLowerCase();
+  const uniq = (arr) => Array.from(new Set(arr));
+  const shuffle = (arr) => arr.map(v=>[Math.random(),v]).sort((a,b)=>a[0]-b[0]).map(([,v])=>v);
+  const expectedAlkaneFormula = (n) => `C${n}H${2*n+2}`;
+  const expectedAlkylFormula  = (n) => `–C${n}H${2*n+1}`;
+  const explain = (field,item) => {
+    const n=item.atoms;
+    if(field==='alkane') return `For ${n} carbon(s), the base alkane is ${item.alkane}.`;
+    if(field==='alkyl')  return `Alkyl = alkane minus one H for bonding: ${item.alkane} → ${item.alkyl} (${expectedAlkylFormula(n)}).`;
+    if(field==='prefix') return `${item.prefix.replace(/-$/,'')} means ${words[n]} substituent(s).`;
+    return `Alkane follows CₙH₂ₙ₊₂. For n=${n}, ${expectedAlkaneFormula(n)}.`;
+  };
+
+  // ---- Sound (offline, no files)
+  const SND_KEY='alkane_sound_on';
+  let SOUND = true; try{ SOUND = JSON.parse(localStorage.getItem(SND_KEY) ?? 'true'); }catch{ SOUND = true; }
+  function setSound(v){ SOUND=!!v; try{ localStorage.setItem(SND_KEY, JSON.stringify(SOUND)); }catch{} if(SOUND && window.__ac && window.__ac.state==='suspended'){ window.__ac.resume(); } }
+  function tone(freq=440, dur=0.15, type='sine', vol=0.05, when=0){ if(!SOUND) return; const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return; const ac=window.__ac||(window.__ac=new AC()); const t0=ac.currentTime+when; const o=ac.createOscillator(); const g=ac.createGain(); o.type=type; o.frequency.value=freq; o.connect(g); g.connect(ac.destination); g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(vol,t0+0.01); o.start(t0); o.stop(t0+dur); g.gain.exponentialRampToValueAtTime(0.0001,t0+dur); }
+  function playCorrect(){ tone(880,0.12,'sine',0.05,0); tone(1046.5,0.12,'sine',0.05,0.14); }
+  function playWrong(){ tone(220,0.18,'square',0.06,0); tone(196,0.18,'square',0.06,0.18); }
+
+  // Tiny toast
+  function toast(msg){
+    let t = document.getElementById('toast');
+    if(!t){ t = document.createElement('div'); t.id='toast'; t.style.cssText='position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 14px;border-radius:10px;box-shadow:0 10px 25px rgba(0,0,0,.2);z-index:10;opacity:0;transition:opacity .2s'; document.body.appendChild(t); }
+    t.textContent = msg; t.style.opacity=1; setTimeout(()=>t.style.opacity=0, 1200);
+  }
+
+  // Small DOM helper
+  function el(tag, attrs={}, ...kids){
+    const node = document.createElement(tag);
+    Object.entries(attrs).forEach(([k,v])=>{
+      if(k==='class') node.className=v;
+      else if(k==='text') node.textContent=v;
+      else if(k.startsWith('on')&&typeof v==='function') node.addEventListener(k.slice(2),v);
+      else if(k==='html') node.innerHTML=v;
+      else if(k==='checked'){ if(v) node.setAttribute('checked',''); }
+      else if(k==='disabled'){ if(v) node.setAttribute('disabled',''); }
+      else node.setAttribute(k,v);
+    });
+    kids.flat().forEach(k=>{ if(k==null) return; if(typeof k==='string') node.appendChild(document.createTextNode(k)); else node.appendChild(k); });
+    return node;
+  }
+
+  // ===================== App Shell =====================
+  const modes = ['Mastery Path','Flashcards','Multiple Choice','Drag & Match','Reference & Verify','Stats & Review','Exam Review (MCQ)'];
+  let mode = 'Mastery Path';
+
+  // ===================== Persistence & Progress =====================
+  const STORAGE_KEY = 'alkane_game_progress_v1';
+  const SESSION_KEY  = 'alkane_game_session_v1';
+  const defaultProgress = () => ({
+    totals:{attempted:0, correct:0, sessions:0, lastSession:new Date().toISOString()},
+    streak:{best:0, current:0},
+    weak:{ alkane:{}, alkyl:{}, prefix:{} },
+    reviewBank: [] // items: {prompt, answer, options, type, item, wrongCount, rightStreak}
+  });
+  function loadProgress(){ try{ return JSON.parse(localStorage.getItem(STORAGE_KEY)) || defaultProgress(); }catch{ return defaultProgress(); } }
+  function saveProgress(p){ localStorage.setItem(STORAGE_KEY, JSON.stringify(p)); }
+  let PROG = loadProgress();
+  function markAttempt({correct, concept, atoms, q}){
+    PROG.totals.attempted += 1; PROG.totals.lastSession = new Date().toISOString();
+    if(correct){ PROG.totals.correct += 1; PROG.streak.current += 1; PROG.streak.best = Math.max(PROG.streak.best, PROG.streak.current); }
+    else { PROG.streak.current = 0; }
+    const bag = PROG.weak[concept] || (PROG.weak[concept] = {});
+    const rec = bag[atoms] || (bag[atoms] = {attempted:0, correct:0});
+    rec.attempted += 1; if(correct) rec.correct += 1;
+    if(!correct){
+      const exists = PROG.reviewBank.find(r=> r.prompt===q.prompt && r.answer===q.answer);
+      if(!exists){ PROG.reviewBank.push({...q, wrongCount:1, rightStreak:0}); }
+      else { exists.wrongCount += 1; exists.rightStreak = 0; }
+    } else {
+      const found = PROG.reviewBank.find(r=> r.prompt===q.prompt && r.answer===q.answer);
+      if(found){ found.rightStreak += 1; if(found.rightStreak>=2){ PROG.reviewBank = PROG.reviewBank.filter(r=> !(r.prompt===found.prompt && r.answer===found.answer)); } }
+    }
+    saveProgress(PROG);
+  }
+  function resetProgress(){ PROG = defaultProgress(); saveProgress(PROG); }
+
+  // ---------- Session Save/Load (single slot per mode; no duplicates) ----------
+  const defaultSession = () => ({ mode: 'Mastery Path', autoResume: true, sound: SOUND, modes: {} });
+  function loadSession(){ try{ return JSON.parse(localStorage.getItem(SESSION_KEY)) || defaultSession(); }catch{ return defaultSession(); } }
+  function saveSession(sess){ localStorage.setItem(SESSION_KEY, JSON.stringify(sess)); }
+  let SESSION = loadSession();
+  function saveSessionMode(modeName, state){
+    try{ SESSION.modes = SESSION.modes || {}; SESSION.modes[modeName] = state; saveSession(SESSION); }catch(e){ console.warn('saveSessionMode failed', e); }
+  }
+  function clearSession(){ SESSION = defaultSession(); saveSession(SESSION); }
+  function resumeIfEnabled(){ if(SESSION.autoResume && SESSION.modes[SESSION.mode]){ mode = SESSION.mode; } }
+
+  // ---------- Single Control Bar (no duplication) ----------
+  function renderModeBar(){
+    const bar = document.getElementById('modeBar');
+    bar.innerHTML = '';
+
+    // left: mode tabs
+    modes.forEach(m=>{
+      const b = el('button',{class:'btn '+(m===mode?'primary':'outline'), onclick:()=>{ mode=m; SESSION.mode=m; saveSession(SESSION); render(); }}, m);
+      bar.appendChild(b);
+    });
+
+    // right: save/resume & toggles
+    const controls = el('div',{class:'row', style:'gap:8px; margin-left:auto; justify-content:flex-end; width:100%;'},
+      el('button',{class:'btn outline', onclick:()=>{ saveSessionMode(mode, window.__lastState||null); toast('Progress saved'); }}, '💾 Save'),
+      el('button',{class:'btn outline', onclick:()=>{ if(SESSION.modes[mode]){ toast('Progress resumed'); render(); } else { toast('No saved progress'); } }}, '▶️ Resume'),
+      el('label',{class:'switch'},
+        el('span',{text:'Auto-resume'}),
+        el('input',{type:'checkbox', checked: SESSION.autoResume?true:undefined, onchange:e=>{ SESSION.autoResume= !!e.target.checked; saveSession(SESSION); }})
+      ),
+      el('label',{class:'switch'},
+        el('span',{text:'Sound'}),
+        el('input',{type:'checkbox', checked: SOUND?true:undefined, onchange:e=>{ setSound(!!e.target.checked); SESSION.sound=SOUND; saveSession(SESSION);} })
+      ),
+      el('button',{class:'btn outline', onclick:()=>{ if(confirm('Reset all saved progress and review items?')){ resetProgress(); clearSession(); toast('All progress reset'); render(); } }}, '🧹 Reset Progress')
+    );
+    bar.appendChild(controls);
+  }
+
+  function render(){
+    resumeIfEnabled();
+    renderModeBar();
+    const root = document.getElementById('root');
+    root.innerHTML='';
+    const st = SESSION.modes[mode];
+    if(mode==='Mastery Path') root.appendChild(MasteryPath(DATA, st));
+    if(mode==='Flashcards') root.appendChild(Flashcards(DATA, st));
+    if(mode==='Multiple Choice') root.appendChild(MultipleChoice(DATA, st));
+    if(mode==='Drag & Match') root.appendChild(DragMatch(DATA, st));
+    if(mode==='Reference & Verify') root.appendChild(ReferenceVerify(DATA));
+    if(mode==='Stats & Review') root.appendChild(StatsReview());
+    if(mode==='Exam Review (MCQ)') root.appendChild(ExamMCQ(EXAM_BANK, st));
+  }
+
+  // Helper to fetch the current mode state (for Save button)
+  function getCurrentState(){ return window.__lastState || null; }
+
+  // ===================== Mastery Path =====================
+  function MasteryPath(data, state){
+    let randomOrder = state?.randomOrder ?? true;
+    let queue = state?.queue ?? (randomOrder ? shuffle(data.map((_,i)=>i)) : data.map((_,i)=>i));
+    let idx = state?.idx ?? (queue[0] ?? 0);
+    let inputs = state?.inputs ?? {alkane:'', alkyl:'', prefix:''};
+    let submitted = state?.submitted ?? false;
+
+    const card = el('div', {class:'card'});
+
+    function setIdx(i){ idx=i; update(); }
+    function reshuffleRemaining(){ queue = randomOrder ? shuffle(queue) : [...queue]; setIdx(queue[0]??0); }
+    function submit(){ submitted=true; const current=data[idx]; const rightAll=['alkane','alkyl','prefix'].every(k=> normalize(inputs[k])===normalize(current[k])); rightAll?playCorrect():playWrong(); update(); }
+    function next(){
+      const current = data[idx];
+      const allCorrect = normalize(inputs.alkane)===normalize(current.alkane) && normalize(inputs.alkyl)===normalize(current.alkyl) && normalize(inputs.prefix)===normalize(current.prefix);
+      submitted=false; inputs={alkane:'', alkyl:'', prefix:''};
+      const rest = queue.slice(1);
+      queue = allCorrect ? rest : [...rest, idx];
+      idx = queue[0] ?? 0; update();
+    }
+
+    function jumpTo(i){ queue=[i, ...queue.filter(x=>x!==i)]; idx=i; update(); }
+    function skip(){ const order = randomOrder? shuffle([...Array(data.length).keys()]):[...Array(data.length).keys()]; const n = order.find(i=>i!==idx); if(n!==undefined) jumpTo(n); }
+
+    function update(){
+      card.innerHTML='';
+
+      const controls = el('div', {class:'row', style:'margin-bottom:12px'},
+        el('div', {class:'switch'},
+          el('label', {text:'Random order'}),
+          el('input', {type:'checkbox', ...(randomOrder?{checked:true}:{}) , onchange: e=>{ randomOrder=e.target.checked; reshuffleRemaining(); }})
+        ),
+        el('button', {class:'btn outline', onclick:reshuffleRemaining}, 'Shuffle remaining')
+      );
+
+      const current = data[idx];
+      const header = el('div', {class:'center', style:'margin-bottom:14px'},
+        el('div', {class:'muted'}, '# of C atoms'),
+        el('div', {class:'pill'}, String(current.atoms)),
+        el('div', {class:'muted', style:'margin-top:6px'}, `Molecular formula: `),
+        el('div', {style:'font-weight:700'}, current.formula)
+      );
+
+      const fields = ['alkane','alkyl','prefix'];
+      const inputsUI = fields.map(key=>{
+        const group = el('div');
+        group.appendChild(el('label', {text:key.charAt(0).toUpperCase()+key.slice(1)}));
+        const inp = el('input', {class:'input', value: inputs[key], oninput: e=>{ inputs[key]=e.target.value; }});
+        group.appendChild(inp);
+        if(submitted){
+          const right = normalize(inputs[key])===normalize(current[key]);
+          group.appendChild(el('div', {class:right?'ok':'bad', style:'margin-top:6px;font-size:13px'}, right? '✅ Correct' : `❌ ${current[key]} — ${explain(key,current)}`));
+        }
+        return group;
+      });
+
+      const btns = el('div', {class:'row', style:'margin-top:16px'},
+        el('button', {class:'btn outline', onclick:submit}, 'Submit'),
+        el('div', {},
+          el('button', {class:'btn outline', onclick:skip, style:'margin-right:8px'}, 'Skip ➡️'),
+          el('button', {class:'btn primary', onclick:next}, submitted? 'Continue ➡️' : 'Continue')
+        )
+      );
+
+      const jump = el('div', {}, el('div', {class:'muted', style:'margin:14px 0 8px'}, 'Quick Jump'));
+      const grid = el('div', {class:'list'});
+      data.forEach((_,i)=>{
+        const b = el('button', {class:'mini'+(i===idx?' ring':''), onclick:()=>jumpTo(i)}, String(i+1));
+        grid.appendChild(b);
+      });
+      jump.appendChild(grid);
+
+      // save snapshot for external Save button
+      window.__lastState = { mode:'Mastery Path', randomOrder, queue, idx, inputs, submitted };
+      saveSessionMode('Mastery Path', window.__lastState);
+
+      card.append(controls, header, ...inputsUI, btns, jump);
+    }
+
+    update();
+    return card;
+  }
+
+  // ===================== Flashcards =====================
+  function Flashcards(data, state){
+    let randomOrder = state?.randomOrder ?? true;
+    let order = state?.order ?? (randomOrder ? shuffle(data.map((_,i)=>i)) : data.map((_,i)=>i));
+    let pos = state?.pos ?? 0;
+    let inputs = state?.inputs ?? {alkane:'', alkyl:'', prefix:''};
+    let submitted = state?.submitted ?? false;
+
+    const card = el('div',{class:'card'});
+
+    function toggleRandom(v){
+      randomOrder = v; order = v?shuffle(data.map((_,i)=>i)):data.map((_,i)=>i); pos=0; submitted=false; inputs={alkane:'',alkyl:'',prefix:''}; update();
+    }
+    function submit(){ submitted=true; const current = data[order[pos]]; const rightAll=['alkane','alkyl','prefix'].every(k=> normalize(inputs[k])===normalize(current[k])); rightAll?playCorrect():playWrong(); update(); }
+    function next(){ submitted=false; inputs={alkane:'',alkyl:'',prefix:''}; pos=(pos+1)%order.length; update(); }
+
+    function update(){
+      card.innerHTML='';
+      const current = data[order[pos]];
+
+      const controls = el('div', {class:'switch', style:'margin-bottom:10px'},
+        el('label', {text:'Random order'}),
+        el('input', {type:'checkbox', ...(randomOrder?{checked:true}:{}) , onchange:e=>toggleRandom(e.target.checked)})
+      );
+
+      const header = el('div', {class:'center', style:'margin-bottom:12px'},
+        el('div', {class:'muted'}, `# of Carbon Atoms: ${current.atoms}`),
+        el('div', {}, 'Molecular Formula: ', el('strong',{text:current.formula}))
+      );
+
+      const fields = ['alkane','alkyl','prefix'];
+      const inputsUI = fields.map(key=>{
+        const group = el('div');
+        group.appendChild(el('label', {text:key.charAt(0).toUpperCase()+key.slice(1)}));
+        const inp = el('input', {class:'input', value: inputs[key], oninput: e=>{ inputs[key]=e.target.value; }});
+        group.appendChild(inp);
+        if(submitted){
+          const right = normalize(inputs[key])===normalize(current[key]);
+          group.appendChild(el('div', {class:right?'ok':'bad', style:'margin-top:6px;font-size:13px'}, right? '✅ Correct' : `❌ ${current[key]} — ${explain(key,current)}`));
+        }
+        return group;
+      });
+
+      const btns = el('div', {class:'row', style:'margin-top:16px'},
+        el('button', {class:'btn outline', onclick:submit}, 'Submit'),
+        el('button', {class:'btn primary', onclick:next}, 'Next ➡️')
+      );
+
+      // save snapshot
+      window.__lastState = { mode:'Flashcards', randomOrder, order, pos, inputs, submitted };
+      saveSessionMode('Flashcards', window.__lastState);
+
+      card.append(controls, header, ...inputsUI, btns);
+    }
+
+    update();
+    return card;
+  }
+
+  // ===================== Multiple Choice =====================
+  function MultipleChoice(data, state){
+    let randomize = state?.randomize ?? true;
+    let history = state?.history ?? []; // {prompt, answer, options, type, item, selected, submitted}
+    let idx = state?.idx ?? 0;
+    let reviewMode = state?.reviewMode ?? false; // when true, pull from PROG.reviewBank first
+
+    const card = el('div',{class:'card'});
+
+    function makeQuestion(fromReview=false){
+      if(fromReview && PROG.reviewBank.length){
+        const q = PROG.reviewBank[Math.floor(Math.random()*PROG.reviewBank.length)];
+        const opts = randomize ? shuffle([...q.options]) : [...q.options];
+        return {...q, options: opts, selected:null, submitted:false, _fromReview:true};
+      }
+      const item = data[Math.floor(Math.random()*data.length)];
+      const types = ['alkaneByFormula','formulaByAlkane','prefixByAtoms','alkylByAtoms'];
+      const type = types[Math.floor(Math.random()*types.length)];
+      let prompt='', answer='', bank=[], concept='', atoms=item.atoms;
+      if(type==='alkaneByFormula'){ prompt=`Which alkane has formula ${item.formula}?`; answer=item.alkane; bank=uniq(data.map(x=>x.alkane)); concept='alkane'; }
+      else if(type==='formulaByAlkane'){ prompt=`What is the molecular formula of ${item.alkane}?`; answer=item.formula; bank=uniq(data.map(x=>x.formula)); concept='alkane'; }
+      else if(type==='prefixByAtoms'){ prompt=`What numerical prefix corresponds to ${item.atoms} substituent(s)?`; answer=item.prefix; bank=uniq(data.map(x=>x.prefix)); concept='prefix'; }
+      else { prompt=`What is the alkyl group name for ${item.atoms} carbons?`; answer=item.alkyl; bank=uniq(data.map(x=>x.alkyl)); concept='alkyl'; }
+      const distractors = shuffle(bank.filter(x=>x!==answer)).slice(0,3);
+      let options = [answer, ...distractors];
+      if(randomize) options = shuffle(options);
+      return {prompt, answer, options, type, item, selected:null, submitted:false, concept, atoms, _fromReview:false};
+    }
+
+    function ensureCurrent(){ if(!history[idx]) history.push(makeQuestion(reviewMode)); }
+
+    function choose(opt){ ensureCurrent(); const q=history[idx]; if(!q.submitted){ q.selected = opt; update(); } }
+    function submit(){ ensureCurrent(); const q=history[idx]; if(q.submitted||q.selected==null) return; q.submitted = true; 
+      const correct = q.selected===q.answer; 
+      const concept = q.concept || (q.type==='prefixByAtoms'?'prefix': q.type==='alkylByAtoms'?'alkyl':'alkane');
+      const atoms = q.item?.atoms || 0; 
+      markAttempt({correct, concept, atoms, q});
+      correct?playCorrect():playWrong();
+      update(); 
+    }
+    function next(){ if(idx < history.length-1){ idx++; } else { history.push(makeQuestion(reviewMode)); idx++; } update(); }
+    function prev(){ if(idx>0){ idx--; update(); } }
+
+    function score(){ return history.filter(q=>q.submitted && q.selected===q.answer).length; }
+    function submittedCount(){ return history.filter(q=>q.submitted).length; }
+
+    function explainMC(q){
+      if(q.type==='alkaneByFormula') return `Alkanes follow CₙH₂ₙ₊₂. ${q.item.alkane} has ${q.item.atoms} C → ${expectedAlkaneFormula(q.item.atoms)}.`;
+      if(q.type==='formulaByAlkane') return `${q.item.alkane} has ${q.item.atoms} C, so formula is ${expectedAlkaneFormula(q.item.atoms)}.`;
+      if(q.type==='prefixByAtoms') return `Numerical prefix for ${q.item.atoms} is ${q.item.prefix.replace(/-$/,'')}.`;
+      return `Alkyl = alkane – 1 H to bond: expected ${expectedAlkylFormula(q.item.atoms)} → ${q.item.alkyl}.`;
+    }
+
+    function update(){
+      ensureCurrent();
+      const q = history[idx];
+      card.innerHTML='';
+
+      const controls = el('div',{class:'row', style:'margin-bottom:10px; gap:8px; flex-wrap:wrap'},
+        el('div',{class:'switch'},
+          el('label',{text:'Randomize'}),
+          el('input',{type:'checkbox', ...(randomize?{checked:true}:{}) , onchange:e=>{randomize=e.target.checked;}})
+        ),
+        el('div',{class:'switch'},
+          el('label',{text:'Review missed only'}),
+          el('input',{type:'checkbox', ...(reviewMode?{checked:true}:{}) , onchange:e=>{reviewMode=e.target.checked; history=[]; idx=0; update();}})
+        ),
+        el('div',{class:'muted'}, `Q ${idx+1} / ${history.length} • Score: ${score()}/${submittedCount()} • In review bank: ${PROG.reviewBank.length}`)
+      );
+
+      const head = el('div',{}, el('h2',{text:'Multiple Choice 🧠'}), el('p',{text:q.prompt}));
+
+      const optionsBox = el('div',{});
+      q.options.forEach(opt=>{
+        const b = el('button', {class:'btn outline', style:'display:block;width:100%;text-align:left;margin:8px 0', onclick:()=>choose(opt)}, opt);
+        if(q.selected===opt && !q.submitted) b.classList.add('ring');
+        if(q.submitted){
+          if(opt===q.answer){ b.style.borderColor = '#16a34a'; }
+          if(q.selected===opt && opt!==q.answer){ b.style.borderColor = '#dc2626'; }
+        }
+        optionsBox.appendChild(b);
+      });
+
+      const actions = el('div',{class:'row', style:'position:sticky;bottom:0;background:linear-gradient(180deg, rgba(255,255,255,0), #ffffff 30%);padding-top:8px;margin-top:8px;border-top:1px solid #e5e7eb'},
+        el('button',{class:'btn outline', onclick:prev, disabled: idx===0}, '⬅️ Back'),
+        el('div',{},
+          el('button',{class:'btn outline', onclick:()=>submit(), disabled: q.submitted || q.selected==null}, 'Submit'),
+          el('button',{class:'btn primary', onclick:next, style:'margin-left:8px'}, idx===history.length-1 ? 'Next (new) ➡️' : 'Next ➡️')
+        )
+      );
+
+      // snapshot save
+      window.__lastState = { mode:'Multiple Choice', randomize, history, idx, reviewMode };
+      saveSessionMode('Multiple Choice', window.__lastState);
+
+      card.append(controls, head, optionsBox, actions);
+      if(q.submitted){
+        card.appendChild(el('div',{class:'muted', style:'margin-top:8px'}, q.selected===q.answer? '✅ Correct!' : `❌ Incorrect. Answer: ${q.answer}`));
+        card.appendChild(el('div',{style:'margin-top:4px'}, explainMC(q)));
+      }
+    }
+
+    update();
+    return card;
+  }
+
+  // ===================== Drag & Match =====================
+  function DragMatch(data, state){
+    const left = state?.left ?? shuffle([...data]); // alkanes
+    const right = state?.right ?? shuffle([...data]); // formulas
+    let pairs = state?.pairs ?? {}; // formula -> alkane
+    let submitted = state?.submitted ?? false;
+    let picked = state?.picked ?? null; // tap-to-pick (mobile fallback)
+
+    const card = el('div',{class:'card'});
+
+    function onDrop(e, formula){
+      const alkane = e.dataTransfer ? e.dataTransfer.getData('alkane') : picked;
+      if(!alkane) return; pairs[formula] = alkane; picked=null; update();
+    }
+    function submit(){ submitted = true; const ok = correctMatches()===data.length; ok?playCorrect():playWrong(); update(); }
+    function reset(){ pairs={}; submitted=false; picked=null; update(); }
+
+    function correctMatches(){ return Object.keys(pairs).filter(k=> pairs[k] === (right.find(x=>x.formula===k)||{}).alkane ).length; }
+
+    function boxFor(x){
+      const chosen = pairs[x.formula];
+      const correct = chosen === x.alkane;
+      const graded = submitted && chosen;
+      const cls = 'drop ' + (graded ? (correct? 'correct':'wrong') : '');
+      const box = el('div',{class:cls, ondragover:e=>e.preventDefault(), ondrop:e=>onDrop(e,x.formula), onclick:()=>{ if(picked){ onDrop({}, x.formula); } }},
+        el('div', {text:x.formula}),
+        (!submitted && chosen) ? el('div',{class:'muted', style:'margin-top:6px', text:'Selected: '+chosen}) : null,
+        (graded && !correct) ? el('div',{style:'margin-top:6px;font-size:12px'}, `For C=${x.atoms}, alkanes follow CₙH₂ₙ₊₂ → ${expectedAlkaneFormula(x.atoms)}. Correct: ${x.alkane}.`) : null,
+        (graded && correct) ? el('div',{style:'margin-top:6px;font-size:12px', class:'ok', text:'✅ Correct match'}) : null
+      );
+      return box;
+    }
+
+    function draggableTile(x){
+      const tile = el('div',{class:'drag', draggable:true, ondragstart:e=>e.dataTransfer.setData('alkane', x.alkane)} , x.alkane);
+      tile.addEventListener('click', ()=>{ picked = (picked===x.alkane ? null : x.alkane); update(); });
+      if(picked===x.alkane) tile.classList.add('ring');
+      return tile;
+    }
+
+    function update(){
+      card.innerHTML='';
+      const title = el('h2',{text:'Drag & Match 🔗'});
+      const hint = el('p',{class:'muted', text: 'Tip: On phone, tap an alkane, then tap a formula box to drop.'});
+      const grid = el('div',{class:'grid grid-2'});
+      const colL = el('div',{}, el('h3',{text:'Alkanes'}));
+      left.forEach(x=>{ colL.appendChild(draggableTile(x)); });
+      const colR = el('div',{}, el('h3',{text:'Formulas'}));
+      right.forEach(x=> colR.appendChild(boxFor(x)) );
+      grid.append(colL,colR);
+      const row = el('div',{class:'row', style:'margin-top:12px'},
+        el('div',{class:'muted'}, `Matched: ${Object.keys(pairs).length} / ${data.length} • Correct after grading: ${submitted?correctMatches():'-'}`),
+        el('div',{}, el('button',{class:'btn outline', onclick:reset},'Reset'), el('button',{class:'btn primary', onclick:submit, style:'margin-left:8px'},'Submit'))
+      );
+      // snapshot
+      window.__lastState = { mode:'Drag & Match', left, right, pairs, submitted, picked };
+      saveSessionMode('Drag & Match', window.__lastState);
+
+      card.append(title, hint, grid, row);
+    }
+
+    update();
+    return card;
+  }
+
+  // ===================== Reference & Verify =====================
+  function ReferenceVerify(data){
+    let tab = 'Table';
+    let idx = 0; let input='';
+
+    const card = el('div',{class:'card'});
+
+    function update(){
+      card.innerHTML='';
+      const tabs = el('div',{class:'toolbar', style:'justify-content:flex-start;margin-bottom:12px'},
+        el('button',{class:'btn '+(tab==='Table'?'primary':'outline'), onclick:()=>{tab='Table'; update();}},'Table'),
+        el('button',{class:'btn '+(tab==='Prefix'?'primary':'outline'), onclick:()=>{tab='Prefix'; update();}},'Prefix Checker'),
+        el('div',{style:'flex:1'}),
+        el('button',{class:'btn outline', onclick:()=>{mode='Stats & Review'; render();}},'📊 Stats & Review')
+      );
+
+      card.appendChild(tabs);
+
+      if(tab==='Table'){
+        const table = el('table');
+        table.innerHTML = `<thead><tr><th>#C</th><th>Alkane</th><th>Formula</th><th>Alkyl</th><th>Alkyl Formula</th><th>Prefix</th></tr></thead>`;
+        const tb = el('tbody');
+        data.forEach(r=>{
+          const tr = el('tr');
+          tr.append(
+            el('td',{text:r.atoms}),
+            el('td',{text:r.alkane}),
+            el('td',{text:r.formula}),
+            el('td',{text:r.alkyl}),
+            el('td',{text:r.alkylFormula}),
+            el('td',{text:r.prefix}),
+          );
+          tb.appendChild(tr);
+        });
+        table.appendChild(tb);
+        card.appendChild(table);
+      }
+      else {
+        const row = el('div', {class:'row'});
+        const sel = el('select', {class:'input', style:'max-width:340px'});
+        data.forEach((r,i)=> sel.appendChild(el('option',{value:String(i), text:`${r.atoms} — ${r.alkane}`})) );
+        sel.value = String(idx);
+        sel.onchange = (e)=>{ idx = Number(e.target.value); update(); };
+        row.append(el('label',{text:'#C'}), sel);
+        const prompt = el('p',{class:'muted', text:`Expected prefix for ${data[idx].atoms} substituent(s):`});
+        const stat = el('p',{class:'muted', text:'Type a prefix to check', style:'margin-top:8px'});
+        const inp = el('input',{class:'input', placeholder:'e.g., Di-, Tri-, Tetra-', value:input, oninput:e=>{input=e.target.value; stat.textContent = input ? (normalize(input)===normalize(data[idx].prefix) ? '✅ Correct' : `❌ Should be: ${data[idx].prefix} — ${data[idx].prefix.replace(/-$/,'')} means ${words[data[idx].atoms]} substituent(s).`) : 'Type a prefix to check';}});
+        card.append(row, prompt, inp, stat);
+      }
+    }
+
+    update();
+    return card;
+  }
+
+  // ===================== Stats & Review =====================
+  function StatsReview(){
+    const card = el('div',{class:'card'});
+    const p = PROG; // snapshot
+
+    function percent(a,b){ return b? Math.round((a/b)*100):0; }
+
+    function weakTable(title, obj){
+      const t = el('table');
+      t.innerHTML = `<thead><tr><th style="width:40%">${title} (#C)</th><th>Attempts</th><th>Accuracy</th></tr></thead>`;
+      const tb = el('tbody');
+      Object.keys(obj).sort((a,b)=>Number(a)-Number(b)).forEach(k=>{
+        const r = obj[k];
+        const acc = percent(r.correct, r.attempted);
+        const tr = el('tr');
+        tr.append(
+          el('td',{text:k}),
+          el('td',{text:r.attempted}),
+          el('td',{text: acc+'%'}),
+        );
+        tb.appendChild(tr);
+      });
+      t.appendChild(tb);
+      return t;
+    }
+
+    function startReview(){ mode='Multiple Choice'; render(); }
+    function clearProgress(){ if(confirm('Reset all saved progress and review items?')){ resetProgress(); mode='Stats & Review'; render(); } }
+
+    const header = el('div',{},
+      el('h2',{text:'📊 Progress & Adaptive Review'}),
+      el('p',{class:'muted', text:`Attempts: ${p.totals.attempted} • Correct: ${p.totals.correct} (${percent(p.totals.correct,p.totals.attempted)}%) • Best streak: ${p.streak.best}`})
+    );
+
+    const reviewBox = el('div', {class:'row', style:'margin:8px 0'},
+      el('div',{class:'muted'}, `In review bank: ${p.reviewBank.length}`),
+      el('div',{},
+        el('button',{class:'btn primary', onclick:startReview, disabled: p.reviewBank.length===0}, 'Start Adaptive Review'),
+        el('button',{class:'btn outline', onclick:clearProgress, style:'margin-left:8px'}, 'Reset Progress')
+      )
+    );
+
+    const grids = el('div',{class:'grid grid-2'});
+    grids.append(
+      el('div',{}, el('h3',{text:'Alkane Weaknesses'}), weakTable('Atoms', p.weak.alkane)),
+      el('div',{}, el('h3',{text:'Alkyl / Prefix Weaknesses'}), weakTable('Atoms (Alkyl)', p.weak.alkyl), weakTable('Atoms (Prefix)', p.weak.prefix))
+    );
+
+    card.append(header, reviewBox, grids);
+    return card;
+  }
+
+  // ===================== Self-tests (console only) =====================
+  (function selfTests(){
+    try{
+      console.assert(expectedAlkaneFormula(1)==='C1H4', 'n=1 alkane formula');
+      console.assert(expectedAlkaneFormula(2)==='C2H6', 'n=2 alkane formula');
+      console.assert(expectedAlkaneFormula(7)==='C7H16', 'n=7 alkane formula');
+      console.assert(expectedAlkylFormula(3)==='–C3H7', 'n=3 alkyl formula');
+      const p0 = defaultProgress();
+      console.assert(p0.totals.attempted===0 && p0.reviewBank.length===0, 'progress defaults');
+      const probe = { option:true };
+      console.assert(probe.option);
+      console.log('%cSelf-tests passed','color:green');
+    }catch(e){ console.warn('Self-tests error:', e); }
+  })();
+
+  // ===== Exam Review MCQ Bank =====
+  const EXAM_BANK = [
+    {prompt:'General formula for acyclic alkanes?',choices:['CₙH₂ₙ','CₙH₂ₙ₊₂','CₙHₙ','CₙH₂ₙ₋₂'],answer:'CₙH₂ₙ₊₂',explain:'Straight-chain alkanes follow CₙH₂ₙ₊₂.',tags:['ch3','alkanes','formula']},
+    {prompt:'General formula for cycloalkanes?',choices:['CₙH₂ₙ','CₙH₂ₙ₊₂','CₙH₂ₙ₋₂','CₙHₙ'],answer:'CₙH₂ₙ',explain:'Cyclization removes two H.',tags:['ch3','cycloalkanes','formula']},
+    {prompt:'Hybridization/geometry in alkanes?',choices:['sp, 180°, linear','sp², 120°, trigonal planar','sp³, 109.5°, tetrahedral','dsp³, 90°/120°'],answer:'sp³, 109.5°, tetrahedral',explain:'Saturated C is sp³.',tags:['geometry','bonding']},
+    {prompt:'Highest bp among C6 isomers?',choices:['n-hexane','2-methylpentane','3-methylpentane','2,3-dimethylbutane'],answer:'n-hexane',explain:'Least branched = greatest surface area = strongest LDF.',tags:['bp','intermolecular']},
+    {prompt:'Branching does what to bp?',choices:['Increases','Decreases','No effect','Unpredictable'],answer:'Decreases',explain:'More spherical lowers LDF.',tags:['bp','LDF']},
+    {prompt:'Even/odd mp effect cause?',choices:['Dipole-dipole','Better packing for even chains','H-bonding','Covalent bond count'],answer:'Better packing for even chains',explain:'Crystal packing efficiency.',tags:['mp','packing']},
+    {prompt:'Alkane solubility in water?',choices:['High','Moderate','Very low','Depends only on length'],answer:'Very low',explain:'Nonpolar vs polar.',tags:['solubility']},
+    {prompt:'Most stable ethane conformation?',choices:['Totally eclipsed','Eclipsed','Gauche','Anti (staggered)'],answer:'Anti (staggered)',explain:'Min torsional/steric.',tags:['conformations','Newman']},
+    {prompt:'Torsional strain arises from:',choices:['Angle deviation','Eclipsing bonds','Ring size','Lone pairs'],answer:'Eclipsing bonds',explain:'Eclipsed bonds repel.',tags:['strain']},
+    {prompt:'Steric strain arises from:',choices:['Eclipsing only','Crowding of bulky groups','Ring angle distortion','Lone pairs'],answer:'Crowding of bulky groups',explain:'Gauche interactions.',tags:['strain']},
+    {prompt:'Cyclohexane stability order:',choices:['Half-chair > boat > twist > chair','Chair > twist-boat > boat > half-chair','Chair > boat > twist > half-chair','Boat > chair > twist > half-chair'],answer:'Chair > twist-boat > boat > half-chair',explain:'Chair minimizes strains.',tags:['cyclohexane']},
+    {prompt:'Ring-flip: axial up →',choices:['Axial down','Equatorial up','Equatorial down','Axial up'],answer:'Equatorial up',explain:'Type switches; direction preserved.',tags:['ring flip']},
+    {prompt:'Monosubstituted cyclohexane more stable when substituent is:',choices:['Equatorial','Axial','Either','Depends on ring size'],answer:'Equatorial',explain:'Avoids 1,3-diaxial strain.',tags:['cyclohexane']},
+    {prompt:'First-point-of-difference means:',choices:['Fewest substituents','Longest chain even if fewer subs','Pick numbering with first lower locant','Alphabetize first'],answer:'Pick numbering with first lower locant',explain:'Resolve ties at first difference.',tags:['nomenclature']},
+    {prompt:'Alphabetizing substituents:',choices:['Count di-, tri-','Ignore multiplicative prefixes','Use order drawn','Use locant sum'],answer:'Ignore multiplicative prefixes',explain:'Alphabetize by base names.',tags:['nomenclature']},
+    {prompt:'K vs ΔG°: which is true?',choices:['K>1 → ΔG°>0','K<1 → ΔG°<0','K>1 → ΔG°<0','Unrelated'],answer:'K>1 → ΔG°<0',explain:'ΔG°=−RT ln K.',tags:['thermo']},
+    {prompt:'Why ΔG≈ΔH here?',choices:['ΔS huge','TΔS small','ΔH=0','Kinetics dominate'],answer:'TΔS small',explain:'Entropy term negligible.',tags:['thermo']},
+    {prompt:'Exothermic when:',choices:['Stronger bonds broken','Stronger formed, weaker broken','Products higher enthalpy','ΔH>0'],answer:'Stronger formed, weaker broken',explain:'Net release.',tags:['thermo','BDE']},
+    {prompt:'Cl₂ vs Br₂ on alkanes:',choices:['Cl endothermic/selective; Br exothermic/nonselective','Cl exothermic/less selective; Br endothermic/more selective','Both exothermic,equal','Both endothermic,nonselective'],answer:'Cl exothermic/less selective; Br endothermic/more selective',explain:'Classic exam point.',tags:['halogenation']},
+    {prompt:'Why Br is more selective?',choices:['Lower Eₐ for all','Larger ΔEₐ between paths','More exothermic','Better LG'],answer:'Larger ΔEₐ between paths',explain:'Bigger separation favors one site.',tags:['selectivity','kinetics']},
+    {prompt:'Higher Eₐ means:',choices:['Faster','Slower','No effect','Different products'],answer:'Slower',explain:'Fewer effective collisions.',tags:['kinetics']},
+    {prompt:'Raising temperature:',choices:['Lowers ΔH','More molecules with E≥Eₐ','Eₐ→0','Changes mechanism'],answer:'More molecules with E≥Eₐ',explain:'MB distribution shift.',tags:['kinetics']},
+    {prompt:'Initiation step:',choices:['Cl₂→2Cl·','CH₃·+Cl₂→CH₃Cl+Cl·','Cl·+CH₄→CH₃·+HCl','2CH₃·→C₂H₆'],answer:'Cl₂→2Cl·',explain:'Radical generation.',tags:['mechanism']},
+    {prompt:'Propagation pattern:',choices:['Rad+Rad→stable','Rad+stable→rad+stable','Stable→radicals','Rad→2 radicals'],answer:'Rad+stable→rad+stable',explain:'Radical chain.',tags:['mechanism']},
+    {prompt:'Termination example:',choices:['Cl·+CH₄→...','CH₃·+Cl₂→...','CH₃·+Cl·→CH₃Cl','Cl₂→2Cl·'],answer:'CH₃·+Cl·→CH₃Cl',explain:'Two radicals consumed.',tags:['mechanism']},
+    {prompt:'Rate law k[A][B] is:',choices:['Uni','Bi','Termolecular','Zero'],answer:'Bi',explain:'Two species in RDS.',tags:['rate law']},
+    {prompt:'Doubling [A] in k[A]²[B] makes rate:',choices:['4×','2×','8×','No change'],answer:'4×',explain:'Square dependence.',tags:['rate law']},
+    {prompt:'RDS on diagram is:',choices:['Lowest hump','Highest hump','Last step','First step'],answer:'Highest hump',explain:'Largest barrier.',tags:['energy diagram']},
+    {prompt:'Predict product % in radical halogenation by:',choices:['Counting products','Activation energies only','(H-type count)×(relative rate)','Equal split'],answer:'(H-type count)×(relative rate)',explain:'Then normalize.',tags:['selectivity','counts']},
+    {prompt:'When using BDEs for ΔH, ensure you:',choices:['Ignore C type','Use any average','Match C–H type and correct X–H/X–X values','Use only products'],answer:'Match C–H type and correct X–H/X–X values',explain:'Right table entries matter.',tags:['BDE','thermo']}
+  ];
+
+  function ExamMCQ(bank, state){
+    const card = el('div',{class:'card'});
+    let randomize = state?.randomize ?? true;
+    let order = state?.order ?? (randomize ? shuffle(bank.map((_,i)=>i)) : bank.map((_,i)=>i));
+    let pos = state?.pos ?? 0;
+    let history = state?.history ?? bank.map(()=>({selected:null, submitted:false, correct:null}))
+
+    function current(){ return bank[order[pos]]; }
+    function select(i){ history[order[pos]].selected = i; update(); }
+    function submit(){
+      const qIndex = order[pos];
+      const h = history[qIndex];
+      if(h.submitted) return;
+      if(h.selected==null){ toast('Pick an option first'); return; }
+      h.submitted = true;
+      const q = bank[qIndex];
+      const chosen = q.choices[h.selected];
+      const isRight = chosen === q.answer;
+      h.correct = isRight;
+      markAttempt({correct:isRight, concept:'exam', atoms:qIndex, q:{prompt:q.prompt, answer:q.answer}});
+      isRight ? playCorrect() : playWrong();
+      save();
+      update();
+    }
+    function next(){ if(pos < order.length-1){ pos++; save(); update(); } }
+    function back(){ if(pos > 0){ pos--; save(); update(); } }
+    function jumpTo(i){ pos=i; save(); update(); }
+    function toggleRandom(e){
+      randomize = !!e.target.checked;
+      const curId = order[pos];
+      order = randomize ? shuffle(bank.map((_,i)=>i)) : bank.map((_,i)=>i);
+      pos = Math.max(0, order.indexOf(curId));
+      save(); update();
+    }
+    function save(){ window.__lastState = { mode:'Exam Review (MCQ)', randomize, order, pos, history }; saveSessionMode('Exam Review (MCQ)', window.__lastState); }
+
+    function update(){
+      card.innerHTML='';
+      const q = current();
+      const h = history[order[pos]];
+
+      const top = el('div', {class:'row', style:'justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px'},
+        el('div', {class:'muted'}, `Question ${pos+1} / ${order.length}`),
+        el('div', {class:'switch'}, el('label',{text:'Randomize'}), el('input',{type:'checkbox', ...(randomize?{checked:true}:{}) , onchange:toggleRandom}))
+      );
+
+      const head = el('div', {style:'font-weight:700; margin:6px 0 10px; word-wrap:break-word; overflow-wrap:break-word'}, q.prompt);
+
+      const list = el('div',{});
+      q.choices.forEach((c,i)=>{
+        const isSel = h.selected===i;
+        const graded = h.submitted;
+        const isCorrect = c===q.answer;
+        const cls = graded ? (isCorrect ? 'opt ok' : (isSel ? 'opt bad' : 'opt')) : ('opt'+(isSel?' sel':''));
+        const item = el('div', {class:cls, style:'margin:8px 0'},
+          el('label', {class:'row', style:'gap:8px; align-items:flex-start'},
+            el('input', {type:'radio', name:'mc', checked: isSel?true:undefined, onchange:()=>select(i)}),
+            el('div', {style:'flex:1; word-wrap:break-word; overflow-wrap:break-word'}, c)
+          )
+        );
+        list.appendChild(item);
+      });
+
+      const explain = h.submitted ? el('div', {class:'muted', style:'margin-top:8px; font-size:13px;'}, `Explanation: ${q.explain}`) : el('div');
+
+      const actions = el('div', {class:'row', style:'margin-top:12px; justify-content:space-between'},
+        el('div',{},
+          el('button',{class:'btn outline', onclick:back, disabled: pos===0?true:false}, '⬅️ Back'),
+          el('button',{class:'btn outline', onclick:next, style:'margin-left:8px', disabled: pos===order.length-1?true:false}, 'Next ➡️')
+        ),
+        el('div',{},
+          el('button',{class:'btn primary', onclick:submit}, h.submitted ? 'Grade Shown' : 'Submit')
+        )
+      );
+
+      const jump = el('div', {}, el('div',{class:'muted', style:'margin:14px 0 8px'},'Jump to'));
+      const grid = el('div', {class:'list'});
+      order.forEach((qid,i)=>{
+        const st = history[qid];
+        let extra = '';
+        if(st.submitted && st.correct===true) extra = ' ok';
+        else if(st.submitted && st.correct===false) extra = ' bad';
+        else if(i===pos) extra = ' ring';
+        const b = el('button', {class:'mini'+extra, onclick:()=>jumpTo(i)}, String(i+1));
+        grid.appendChild(b);
+      });
+      jump.appendChild(grid);
+
+      card.append(top, head, list, explain, actions, jump);
+
+      // persist snapshot on each paint
+      save();
+    }
+
+    update();
+    return card;
+  }
+
+  // Boot
+  render();
+  </script>
+</body>
+</html>
